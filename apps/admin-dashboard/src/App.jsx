@@ -1,122 +1,192 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useHospitalLive } from './hospital/useHospitalLive'
+import { LiveTools } from './hospital/Live'
+import { Cases, Alerts, Patient } from './hospital/Operations'
+import { Ambulance, Bell, ClipboardCheck, Eye, EyeOff } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Activity, LayoutDashboard, BedDouble, Building2, Hospital, Users, LogOut, Menu, X, ChevronDown, ShieldCheck, RefreshCw, ArrowRight, AlertTriangle } from 'lucide-react'
+import { createHospitalApi } from './hospital/api'
+import { Dashboard, Capacity, Departments, Profile, Staff } from './hospital/Pages'
 import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+const pages = {
+  dashboard: ['Dashboard',LayoutDashboard,Dashboard],
+  incoming: ['Incoming patients',Ambulance,Cases],
+  alerts: ['Emergency alerts',Bell,Alerts],
+  handovers: ['Patient handovers',ClipboardCheck,Cases],
+  capacity: ['Bed capacity',BedDouble,Capacity],
+  departments: ['Departments',Building2,Departments],
+  staff: ['Staff management',Users,Staff],
+  profile: ['Hospital profile',Hospital,Profile],
+}
+const section = () => window.location.hash.slice(1) || 'dashboard'
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+function Brand() {
+  return <div className="brand"><span><Activity size={23} /></span>RESCUE-IQ</div>
 }
 
-export default App
+function Login({onLogin,error}) {
+  const [visible,show]=useState(false)
+  const [working,setWorking]=useState(false)
+  return <main className="login">
+    <div className="loginBox">
+      <Brand/>
+      <form onSubmit={async e=>{
+        e.preventDefault()
+        setWorking(true)
+        await onLogin(Object.fromEntries(new FormData(e.currentTarget)))
+        setWorking(false)
+      }}>
+        <div className="eyebrow">Hospital operations</div>
+        <h1>Sign in to your portal</h1>
+        <p>Use your hospital staff account to continue.</p>
+        {error && <div className="error" role="alert">{error}</div>}
+        <label>Phone or account ID<input autoComplete="username" name="phone" required autoFocus /></label>
+        <label htmlFor="password">Password</label>
+        <div className="password"><input id="password" type={visible?'text':'password'} autoComplete="current-password" name="password" required />
+          <button type="button" onClick={()=>show(!visible)} aria-label={visible?'Hide password':'Show password'}>{visible?<EyeOff size={17}/>:<Eye size={17}/>}</button></div>
+        <button className="primary" disabled={working}>{working?'Signing in…':'Sign in'} <ArrowRight size={16}/></button>
+      </form>
+      <div className="restricted"><ShieldCheck size={16}/> Authorized hospital personnel only</div>
+    </div>
+  </main>
+}
+
+export default function App() {
+  const [user,setUser]=useState()
+  const [error,setError]=useState('')
+  const [note,setNote]=useState('')
+  const [selected,setSelected]=useState('')
+  const [page,setPage]=useState(section)
+  const [open,setOpen]=useState(false)
+  const [busy,setBusy]=useState(false)
+  const [bundle,setBundle]=useState(null)
+  const [refresh,setRefresh]=useState(0)
+  const [dirty,setDirty]=useState(false)
+  const [patient,openCase]=useState(null)
+  const [updates,pulse]=useState(0)
+  const sync=useCallback(()=>pulse(v=>v+1),[])
+  const revoked=useCallback(()=>{
+    setUser(null);setDirty(false);setBundle(null);openCase(null);setSelected('');setError('Session ended or access revoked. Sign in again.')
+  },[])
+  const [api]=useState(()=>createHospitalApi({onExpired(){
+    setUser(null); setDirty(false); setBundle(null);openCase(null); setSelected(''); setNote('')
+  }}))
+  const accept=useCallback(async me=>{
+      const available=me.roles.filter(g=>g.hospital?.ownership==='PUBLIC' && ['HOSPITAL_STAFF','HOSPITAL_ADMIN'].includes(g.role))
+      if(!available.length){
+        await api('sessions/current',{method:'DELETE'})
+        throw new Error('Your account has no active public hospital membership.')
+      }
+      setError('')
+      setUser({...me,roles:available})
+  },[api])
+  async function identify(credentials){
+    try{
+      await api('sessions',{method:'POST',body:credentials})
+      await accept(await api('me'))
+    }catch(e){setUser(null);setError(e.message)}
+  }
+  useEffect(()=>{
+    const controller=new AbortController()
+    api('me',{signal:controller.signal})
+      .then(me=>{if(!controller.signal.aborted)return accept(me)})
+      .catch(e=>{
+        if(controller.signal.aborted)return
+        setUser(null)
+        if(e.status!==401)setError(e.message)
+      })
+    return ()=>controller.abort()
+  },[api,accept])
+  useEffect(()=>{
+    const prevent=e=>{if(dirty){e.preventDefault();e.returnValue=true}}
+    window.addEventListener('beforeunload',prevent)
+    const navigate=()=>{if(dirty && section()!=='capacity'&&!window.confirm('Discard unsaved capacity edits?')){history.replaceState(null,'','#capacity');return} setDirty(false);openCase(null);setPage(section()); setOpen(false); setError(''); setNote('')}
+    window.addEventListener('hashchange',navigate)
+    return ()=>{window.removeEventListener('beforeunload',prevent);window.removeEventListener('hashchange',navigate)}
+  },[dirty])
+  const membership=user?.roles.find(g=>g.hospitalId===selected) || user?.roles[0]
+  const h=membership?.hospitalId
+  const connection=useHospitalLive(h,sync,revoked)
+  const inbox=bundle?.h===h?bundle?.inbox:null
+  const admin=user?.roles.some(g=>g.hospitalId===h && g.role==='HOSPITAL_ADMIN')
+  const simulation=admin&&inbox?.simulation
+  const current=Object.hasOwn(pages,page) && (page!=='staff'||admin) ? page:'dashboard'
+  const loading=(!bundle || bundle.h!==h || bundle.current!==current || bundle.refresh!==refresh) && !error
+  const path='hospitals/'+h
+  const [title,,Page]=pages[current]
+  useEffect(()=>{
+    if(!h)return
+    const controller=new AbortController()
+    const get=s=>api(path+s,{signal:controller.signal})
+    Promise.all([get(''),get('/capacity'),get('/inbox'),current==='handovers'?get('/handovers'):null,
+      current==='capacity'?get('/capacity/history'):null,current==='staff'?get('/staff'):null])
+      .then(([profile,cap,inbox,transfers,history,staff])=>{
+        if(controller.signal.aborted)return
+        if([cap,inbox,history,staff].some(v=>v && v.version!==profile.version))throw new Error('Data changed during loading. Refresh to continue.')
+        setBundle({profile,cap,inbox,transfers,history,staff,current,h,refresh})
+      }).catch(e=>{if(!controller.signal.aborted)setError(e.message)})
+
+    return ()=>controller.abort()
+  },[h,current,path,api,refresh,updates])
+  const reload=()=>{setRefresh(v=>v+1);setError('')}
+  async function action(endpoint,body,message){
+    if(busy)return
+    setBusy(true);setError('');setNote('')
+    try{
+      await api(endpoint,{method:'POST',body})
+      setNote(message);sync()
+    }catch(e){setError(e.message);sync()}
+    finally{setBusy(false)}
+  }
+  async function save(endpoint,body,message,method='PUT',version=bundle.profile.version){
+    if(busy)return
+    setBusy(true);setNote('');setError('')
+    try{
+      await api(path+endpoint,{method,body,version})
+      setDirty(false);setNote(message);reload();return true
+    }catch(e){setError(e.message);if(e.status===412)sync();return false}
+    finally{setBusy(false)}
+  }
+  if(user===undefined)return <div className="empty">Checking session…</div>
+  if(!user)return <Login onLogin={identify} error={error}/>
+  return <div className={'shell '+(open?'opened':'')}>
+    {open&&<button aria-label="Close navigation" className="backdrop" onClick={()=>setOpen(false)}/>}
+    <aside>
+      <Brand/>
+      <nav>{[['Operations',['dashboard','incoming','alerts','handovers']],['Resource management',['capacity','departments']],['Administration',['staff','profile']]].map(([group,ids])=>
+        <div key={group}><div className="navLabel">{group}</div>
+        {ids.map(id=>{
+          const [text,Icon]=pages[id]
+          if(id==='staff'&&!admin)return null
+          const count=id==='incoming'?inbox?.incomingCount:id==='alerts'?inbox?.unacknowledgedCount:null
+          return <a href={'#'+id} key={id} onClick={()=>setOpen(false)} aria-current={current===id?'page':undefined}>
+            <Icon size={17}/>{text}{count>0&&<span className="navCount">{count}</span>}</a>
+        })}</div>)}</nav>
+      <div className="sideFoot"><ShieldCheck size={16}/> {inbox?.simulation?"Simulation environment":"Hospital operations"}</div>
+    </aside>
+    <div className="workspace">
+      <header>
+        <button className="mobile" aria-label="Menu" onClick={()=>setOpen(!open)}>{open?<X/>:<Menu/>}</button>
+        <Hospital className="facilityIcon" size={20}/>
+        {user.roles.length>1?<select aria-label="Hospital" value={h} onChange={e=>{openCase(null);setDirty(false);setSelected(e.target.value);setNote('');setError('')}}>
+          {[...new Map(user.roles.map(g=>[g.hospitalId,g.hospital.name]))].map(([id,name])=><option key={id} value={id}>{name}</option>)}
+        </select>:<strong>{membership.hospital.name}</strong>}
+        <LiveTools key={h} connection={connection} critical={inbox?.criticalCount||0}/>
+        <details className="account">
+          <summary><span className="avatar">{user.name.slice(0,1)}</span><span className="who">{user.name.replace('HOSPITAL_ADMIN','admin').replace('HOSPITAL_STAFF','staff')}<small>{admin?'Hospital administrator':'Hospital staff'}</small></span><ChevronDown size={16}/></summary>
+          <button onClick={async()=>{try{await api('sessions/current',{method:'DELETE'});setUser(null);setDirty(false);setBundle(null);setOpen(false);setError('');setNote('');window.location.hash='dashboard'}catch(e){setError(e.message)}}}><LogOut size={16}/>Sign out</button>
+        </details>
+      </header>
+      <main className="content">
+        {inbox?.criticalCount>0&&<a href="#alerts" role="alert" className="error persistent"><AlertTriangle size={18}/>{inbox.criticalCount} unacknowledged P1 · Review emergency alerts <ArrowRight size={16}/></a>}
+        {bundle?.h===h&&bundle?.cap?.reminderDue&&<a className="pill warn reminder" href="#capacity">{bundle.cap.oldData?'Capacity data is stale':'Capacity update due'} · Review beds</a>}
+        <div className="heading"><h1>{title}</h1><button onClick={()=>{if(!dirty||window.confirm("Discard edits and refresh?")){setDirty(false);reload()}}} disabled={busy||loading}><RefreshCw size={15}/>Refresh</button></div>
+        {error&&<div className="error" role="alert"><AlertTriangle size={17}/>{error}</div>}
+        {note&&<div className="success" role="status">{note}</div>}
+        {loading?<div role="status" className="empty">Loading hospital data…</div>:
+          bundle?.current===current && bundle.h===h && bundle.refresh===refresh && <Page setDirty={setDirty} key={refresh} userId={user.id} path={path} action={action} openCase={openCase} simulation={simulation} {...bundle} admin={admin} busy={busy} save={save}/>}
+        {patient&&<Patient key={patient} id={patient} api={api} close={()=>openCase(null)} action={action} busy={busy} simulation={simulation} revision={updates} error={error} note={note}/>}
+      </main>
+    </div>
+  </div>
+}
