@@ -1,12 +1,13 @@
-import { Eta } from './Operations'
+import { Dashboard as Overview } from './Dashboard'
+export function Dashboard(props){return <Overview {...props} Freshness={Freshness}/>}
 import { Panel, Table, Empty } from './Shared'
 import { time, nameOf } from './format'
 import { useState, useEffect } from 'react'
-import { Ambulance, BedDouble, BedSingle, CircleAlert, Clock3, Plus, Pencil, ArrowUpRight } from 'lucide-react'
+import { Clock3, Plus, Pencil } from 'lucide-react'
 
 const total=(list,key)=>list.reduce((sum,item)=>sum+item[key],0)
 const values=e=>{e.preventDefault();return Object.fromEntries(new FormData(e.currentTarget))}
-function Freshness({cap}) {
+export function Freshness({cap}) {
   const [now,tick]=useState(Date.now)
   useEffect(()=>{const timer=setInterval(()=>tick(Date.now()),30000);return ()=>clearInterval(timer)},[])
   const age=(now-new Date(cap.updatedAt))/3600000
@@ -16,44 +17,6 @@ function Freshness({cap}) {
     <span className="timestamp"><Clock3 size={14}/>Capacity updated {cap.updatedAt?time(cap.updatedAt):'— no current snapshot'}</span>
     {(!cap.updatedAt||age>=2)&&<span className="pill warn">{!cap.updatedAt?'Update required':age>4?'Old data · update now':'2-hour update due'}</span>}
   </div>
-}
-export function Dashboard({cap,inbox,openCase}) {
-  const rows=cap.departments
-  const free=cap.updatedAt?total(rows,'freeBeds'):null
-  const count=total(rows,'totalBeds')
-  const alerts=inbox.alerts.filter(a=>!a.acknowledged)
-  const metrics=[
-    ['Available beds',free,BedDouble,free>0?'good':'',count+' configured beds'],
-    ['Occupied beds',free===null?null:count-free,BedSingle,'',free!==null&&count?Math.round(100*(count-free)/count)+'% occupancy':'No occupancy data'],
-    ['Incoming patients',inbox.incomingCount,Ambulance,'','Open handovers'],
-    ['Critical alerts',inbox.criticalCount,CircleAlert,inbox.criticalCount?'critical':'','Unacknowledged P1'],
-  ]
-  return <>
-    <Freshness cap={cap}/>
-    <div className="metrics">{metrics.map(([text,value,Icon,tone,hint],i)=>
-      <article key={text}><a href={i<2?"#capacity":i===2?"#incoming":"#alerts"}><div>{text}<Icon size={18} className={tone}/></div><strong className={tone}>{value??'—'}</strong><small>{hint}</small></a></article>)}</div>
-    <Panel title="Department capacity" action={<a href="#capacity">Update beds <ArrowUpRight size={15}/></a>}>
-      {rows.length?<Table headers={['Department','Total','Available','Occupied','Occupancy']}>{rows.map(d=>{
-        const used=d.freeBeds===null?null:d.totalBeds-d.freeBeds
-        const pct=used===null||!d.totalBeds?null:Math.round(100*used/d.totalBeds)
-        return <tr key={d.id}><td>{d.name}</td><td>{d.totalBeds}</td><td className={d.freeBeds>0?'good':''}>{d.freeBeds??'—'}</td>
-          <td>{used??'—'}</td><td><div className="bar">{pct===null?'—':<><progress aria-label={d.name+' occupancy'} value={pct} max="100"/>{pct}%</>}</div></td></tr>
-      })}</Table>:<Empty>No departments configured.</Empty>}
-    </Panel>
-    <div className="split">
-      <Panel title="Incoming patients">
-        {inbox.handovers.length?<Table headers={['Case type','Priority','Estimated arrival','Status']}>
-          {inbox.handovers.map(t=><tr key={t.id}><td><button className="link" onClick={()=>openCase(t.id)}>{t.caseType}</button></td><td><span className={'pill '+(t.severity==='P1'?'critical':t.severity==='P2'?'warn':'')}>{t.severity||'Pending'}</span></td><td><Eta item={t}/></td><td>{t.arrivedAt?'Arrived':t.state==='SENT'?'Incoming':'Acknowledged'}</td></tr>)}
-        </Table>:<Empty>No incoming patients.</Empty>}
-      </Panel>
-      <Panel title="Open alerts">{alerts.length?alerts.slice(0,5).map(a=>{
-        const patient=inbox.handovers.find(t=>t.id===a.handoverId)
-        return <a href={a.kind==="CAPACITY_REMINDER"?"#capacity":"#alerts"} className="alertRow" key={a.id}><CircleAlert size={18} className={patient?.severity==='P1'?'critical':''}/>
-          <div><strong>{patient?.severity && patient.severity+' · '}{a.kind.replaceAll('_',' ').toLowerCase()}</strong>
-          <small>{patient?.caseType||a.message} · {time(a.createdAt)}</small></div></a>
-      }):<Empty>No open alerts.</Empty>}</Panel>
-    </div>
-  </>
 }
 export function Capacity({cap:latest,history,save,busy,profile,setDirty}) {
   const [draft,setDraft]=useState(null)

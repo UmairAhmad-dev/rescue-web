@@ -5,7 +5,7 @@ import { time, nameOf } from './format'
 
 const display=value=>value?.replaceAll('_',' ').toLowerCase()||'Not recorded'
 function Priority({level}){
-  return <span className={'pill '+(level==='P1'?'critical':level==='P2'?'warn':'')}>{level||'Unclassified'}</span>
+  return <span className={'pill '+(level==='P1'?'critical':level==='P2'?'warn':level==='P3'?'good':'')}>{level||'Unclassified'}</span>
 }
 export function Eta({item}){
   const [now,setNow]=useState(Date.now)
