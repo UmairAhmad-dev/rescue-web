@@ -213,7 +213,7 @@ export default function Triage({api,user,brand,logout}){
     })
   }
   return <div className="cad">
-    <header>{brand}<h1>Dispatch operations</h1>
+    <header>{brand}<h1>Dispatch operations</h1>{user.dispatcher&&<a style={{color:"white"}} href="#tracking">Live Tracking</a>}
       <span className="cadHealth"><i className={config?.mlAvailable?'ready':''}/>ML {config?(config.mlAvailable?'available':'unavailable'):'checking…'}</span>
       <span><UserRound size={15}/>{staff(user.name)}</span>
       <button disabled={busy} onClick={()=>run(async()=>apply(await loadWorkspace(api,undefined,incident?.id)))} aria-label="Refresh workspace"><RefreshCw size={15}/></button>

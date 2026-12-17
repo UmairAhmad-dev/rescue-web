@@ -3,7 +3,7 @@ import { useHospitalLive } from './hospital/useHospitalLive'
 import { LiveTools } from './hospital/Live'
 import { Cases, Alerts, Patient } from './hospital/Operations'
 import { Ambulance, Bell, ClipboardCheck, Eye, EyeOff } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Activity, LayoutDashboard, BedDouble, Building2, Hospital, Users, LogOut, Menu, X, ChevronDown, ShieldCheck, RefreshCw, ArrowRight, AlertTriangle } from 'lucide-react'
 import { createHospitalApi } from './hospital/api'
 import { Dashboard, Capacity, Departments, Profile, Staff } from './hospital/Pages'
@@ -11,6 +11,7 @@ import './App.css'
 import './hospital/portal.css'
 import { Search, Cross } from 'lucide-react'
 
+const TrackingWorkspace=lazy(()=>import('./tracking/TrackingWorkspace'))
 const pages = {
   dashboard: ['Dashboard',LayoutDashboard,Dashboard],
   incoming: ['Incoming patients',Ambulance,Cases],
@@ -95,7 +96,7 @@ export default function App() {
   const accept=useCallback(async me=>{
       const available=me.roles.filter(g=>g.hospital?.ownership==='PUBLIC' && ['HOSPITAL_STAFF','HOSPITAL_ADMIN'].includes(g.role))
       if(!available.length && me.roles.some(g=>['DISPATCHER','SUPERVISOR'].includes(g.role))){
-        setUser({...me,triage:true,roles:[]})
+        setUser({...me,triage:true,dispatcher:me.roles.some(g=>g.role==='DISPATCHER'),roles:[]})
         setError('')
         return
       }
@@ -175,6 +176,13 @@ export default function App() {
   }
   if(user===undefined)return <div className="empty">Checking session…</div>
   if(!user)return <Login onLogin={identify} error={error}/>
+  if(user.dispatcher&&page==='tracking')return <Suspense fallback={<div className="empty">Loading map…</div>}>
+    <TrackingWorkspace api={api} user={user} revoked={revoked} logout={async()=>{
+      await api('sessions/current',{method:'DELETE'})
+      setUser(null)
+      window.location.hash='triage'
+    }}/>
+  </Suspense>
   if(user.triage)return <Triage api={api} user={user} brand={<Brand/>} logout={async()=>{
     await api('sessions/current',{method:'DELETE'})
     setUser(null)
