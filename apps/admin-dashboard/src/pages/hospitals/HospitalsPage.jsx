@@ -63,7 +63,7 @@ export default function HospitalsPage() {
         <h3 style={{marginTop:0}}>Assign emergency handover</h3>
         <p className="muted-copy">Use the emergency ID from the Emergency Management detail view. Each emergency can have one hospital handover.</p>
         <form className="article-form" onSubmit={assign}>
-          <label>Emergency ID<input required value={emergencyId} onChange={e=>setEmergencyId(e.target.value)} placeholder="Paste emergency UUID"/></label>
+          <label>Emergency reference or ID<input required value={emergencyId} onChange={e=>setEmergencyId(e.target.value)} placeholder="e.g. RESCUE-2026-0001"/></label>
           <label>Receiving hospital<select required value={hospitalId} onChange={e=>setHospitalId(e.target.value)}><option value="">Select hospital</option>{hospitals.map(h=><option key={h.id} value={h.id}>{h.name} ({h.code})</option>)}</select></label>
           <button className="primary-button" disabled={loading || !hospitals.length}><Send size={15}/> Assign handover</button>
         </form>
