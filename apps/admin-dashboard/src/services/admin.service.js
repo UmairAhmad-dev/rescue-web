@@ -24,4 +24,7 @@ export const adminService = {
   unpublishArticle: (id) => apiRequest(`/admin/awareness/${id}/unpublish`, { method: "PATCH" }),
   deleteArticle: (id) => apiRequest(`/admin/awareness/${id}`, { method: "DELETE" }),
   getAnalytics: () => apiRequest("/admin/analytics/overview"),
+  getHospitals: () => apiRequest("/admin/hospitals"),
+  createHospital: (body) => apiRequest("/admin/hospitals", { method: "POST", body }),
+  assignHospitalHandover: (emergencyId, hospitalId) => apiRequest(`/admin/hospitals/emergencies/${emergencyId}/handovers`, { method: "POST", body: { hospitalId } }),
 };
