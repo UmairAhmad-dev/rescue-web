@@ -1,0 +1,45 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Search, RefreshCw, Eye, ChevronLeft, ChevronRight, X, MapPin, Phone, Clock3, Image as ImageIcon } from "lucide-react";
+import { adminService } from "../../services/admin.service";
+
+const STATUSES = ["SUBMITTED","UNDER_REVIEW","AMBULANCE_ASSIGNED","AMBULANCE_ON_THE_WAY","AMBULANCE_ARRIVED","COMPLETED","CANCELLED"];
+const TYPES = ["MEDICAL","ROAD_ACCIDENT","FIRE","RESCUE","OTHER"];
+const NEXT = { SUBMITTED:["UNDER_REVIEW","CANCELLED"], UNDER_REVIEW:["AMBULANCE_ASSIGNED","CANCELLED"], AMBULANCE_ASSIGNED:["AMBULANCE_ON_THE_WAY","CANCELLED"], AMBULANCE_ON_THE_WAY:["AMBULANCE_ARRIVED","CANCELLED"], AMBULANCE_ARRIVED:["COMPLETED","CANCELLED"], COMPLETED:[], CANCELLED:[] };
+const label = (s="") => s.toLowerCase().replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
+const date = v => v ? new Date(v).toLocaleString("en-PK",{dateStyle:"medium",timeStyle:"short"}) : "—";
+
+function Status({value}) { return <span className={`status-pill status-${value?.toLowerCase()}`}>{label(value)}</span>; }
+
+export default function EmergenciesPage() {
+  const [rows,setRows]=useState([]), [pagination,setPagination]=useState({page:1,total:0,totalPages:1,limit:10});
+  const [search,setSearch]=useState(""), [status,setStatus]=useState(""), [type,setType]=useState("");
+  const [page,setPage]=useState(1), [loading,setLoading]=useState(true), [error,setError]=useState("");
+  const [selected,setSelected]=useState(null), [detailLoading,setDetailLoading]=useState(false), [updating,setUpdating]=useState(false);
+  const load=useCallback(async()=>{setLoading(true);setError("");try{const d=await adminService.getEmergencies({page,limit:10,search,status,type});setRows(d.emergencies||[]);setPagination(d.pagination||{page,total:0,totalPages:1,limit:10});}catch(e){setError(e.message);}finally{setLoading(false);}},[page,search,status,type]);
+  useEffect(()=>{load();},[load]);
+  const openDetail=async id=>{setSelected(null);setDetailLoading(true);try{setSelected(await adminService.getEmergency(id));}catch(e){setError(e.message);}finally{setDetailLoading(false);}};
+  const update=async next=>{if(!selected)return;setUpdating(true);try{const result=await adminService.updateEmergencyStatus(selected.id,next);await openDetail(selected.id);await load();}catch(e){setError(e.message);}finally{setUpdating(false);}};
+  const detail=selected?.emergency || selected;
+  return <div className="module-page">
+    <div className="module-heading"><div><span className="eyebrow">OPERATIONS</span><h2>Emergency management</h2><p>Review incoming reports, inspect incident details and apply permitted status transitions.</p></div><button className="secondary-button" onClick={load} disabled={loading}><RefreshCw size={16}/> Refresh</button></div>
+    <section className="module-toolbar">
+      <div className="search-field"><Search size={17}/><input value={search} placeholder="Search reference, description or citizen" onChange={e=>{setPage(1);setSearch(e.target.value);}}/></div>
+      <select value={status} onChange={e=>{setPage(1);setStatus(e.target.value);}}><option value="">All statuses</option>{STATUSES.map(s=><option key={s} value={s}>{label(s)}</option>)}</select>
+      <select value={type} onChange={e=>{setPage(1);setType(e.target.value);}}><option value="">All types</option>{TYPES.map(t=><option key={t} value={t}>{label(t)}</option>)}</select>
+      <span className="result-count">{pagination.total||0} records</span>
+    </section>
+    {error&&<div className="module-alert"><AlertTriangle size={17}/>{error}<button onClick={()=>setError("")}>Dismiss</button></div>}
+    <section className="module-card table-card"><div className="table-scroll"><table className="data-table"><thead><tr><th>Reference / Date</th><th>Emergency</th><th>Citizen</th><th>Location</th><th>Status</th><th></th></tr></thead><tbody>
+      {loading?<tr><td colSpan="6" className="table-state">Loading emergency records…</td></tr>:rows.length===0?<tr><td colSpan="6" className="table-state">No emergency records match these filters.</td></tr>:rows.map(r=><tr key={r.id}><td><strong>{r.referenceNumber}</strong><small>{date(r.createdAt)}</small></td><td><strong>{label(r.type)}</strong><small>{r.description||"No description provided"}</small></td><td><strong>{r.citizen?.fullName||"—"}</strong><small>{r.citizen?.phone||r.citizen?.email||"—"}</small></td><td>{r.location?.address||"Location not provided"}</td><td><Status value={r.status}/></td><td><button className="icon-button" title="View details" onClick={()=>openDetail(r.id)}><Eye size={17}/></button></td></tr>)}
+    </tbody></table></div><div className="table-pagination"><span>Page {pagination.page||page} of {Math.max(1,pagination.totalPages||1)}</span><div><button disabled={page<=1||loading} onClick={()=>setPage(p=>p-1)}><ChevronLeft size={17}/></button><button disabled={page>=(pagination.totalPages||1)||loading} onClick={()=>setPage(p=>p+1)}><ChevronRight size={17}/></button></div></div></section>
+    {(selected||detailLoading)&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setSelected(null);}}><section className="detail-modal"><header><div><span className="eyebrow">INCIDENT RECORD</span><h3>{detail?.referenceNumber||"Emergency details"}</h3></div><button className="icon-button" onClick={()=>setSelected(null)}><X size={20}/></button></header>
+      {detailLoading?<div className="table-state">Loading incident details…</div>:detail&&<><div className="detail-grid"><div><small>Emergency type</small><strong>{label(detail.type)}</strong></div><div><small>Current status</small><Status value={detail.status}/></div><div><small>Reported</small><strong>{date(detail.createdAt)}</strong></div><div><small>Affected people</small><strong>{detail.affectedCount??"—"}</strong></div></div>
+      <div className="detail-section"><h4>Incident description</h4><p>{detail.description||"No description provided."}</p></div>
+      <div className="detail-section"><h4>Citizen information</h4><p><strong>{detail.citizen?.fullName||"—"}</strong> · {detail.citizen?.user?.phone||"—"}</p><p>{detail.citizen?.user?.email||""}</p><p>{detail.citizen?.address||"Address not provided"}</p></div>
+      <div className="detail-section"><h4><MapPin size={15}/> Reported locations</h4>{(detail.locations||[]).length?detail.locations.map((loc,i)=><p key={loc.id||i}>{loc.address||"Address unavailable"} · {loc.latitude??"—"}, {loc.longitude??"—"} <small>{date(loc.recordedAt)}</small></p>):<p>No location records.</p>}</div>
+      {!!detail.images?.length&&<div className="detail-section"><h4><ImageIcon size={15}/> Attached images</h4><div className="image-list">{detail.images.map((im,i)=><a key={im.id||i} href={im.imageUrl||im.url} target="_blank" rel="noreferrer">Attachment {i+1}</a>)}</div></div>}
+      {detail.medicalInformationAvailable&&detail.patient&&<div className="detail-section"><h4>Medical information (consent provided)</h4><p>{detail.patient.name||"—"} · Age {detail.patient.age??"—"}</p><p>{detail.patient.notes||"No patient notes."}</p></div>}
+      <div className="detail-section"><h4>Update incident status</h4><p className="muted-copy">Only transitions allowed by the backend are available. The citizen is notified when a status is changed.</p><div className="transition-actions">{(NEXT[detail.status]||[]).map(s=><button key={s} className={s==="CANCELLED"?"danger-button":"primary-button"} disabled={updating} onClick={()=>update(s)}>{updating?"Updating…":label(s)}</button>)}{!(NEXT[detail.status]||[]).length&&<span className="muted-copy">This incident is closed. No further status changes are permitted.</span>}</div></div></>}
+    </section></div>}
+  </div>;
+}
