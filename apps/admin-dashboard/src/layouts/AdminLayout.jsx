@@ -1,7 +1,7 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   Activity, AlertTriangle, BarChart3, BookOpen, ChevronDown,
-  ClipboardList, LayoutDashboard, LogOut, Menu, Users, X,
+  ClipboardList, LayoutDashboard, LogOut, Menu, Users, X, Building2,
 } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
@@ -10,6 +10,7 @@ const navigation = [
   { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
   { label: "Emergencies", path: "/emergencies", icon: AlertTriangle },
   { label: "Smart Triage", path: "/triage", icon: ClipboardList },
+  { label: "Hospitals", path: "/hospitals", icon: Building2 },
   { label: "Citizens", path: "/citizens", icon: Users },
   { label: "Awareness", path: "/awareness", icon: BookOpen },
   { label: "Analytics", path: "/analytics", icon: BarChart3 },
@@ -19,6 +20,7 @@ const pageTitles = {
   "/dashboard": "Dashboard",
   "/emergencies": "Emergency Management",
   "/triage": "Smart Triage",
+  "/hospitals": "Hospital Management",
   "/citizens": "Citizen Management",
   "/awareness": "Awareness Management",
   "/analytics": "Analytics & Reports",
