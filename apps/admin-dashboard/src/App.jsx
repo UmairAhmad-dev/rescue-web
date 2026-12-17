@@ -10,6 +10,7 @@ import AwarenessPage from "./pages/awareness/AwarenessPage";
 import AnalyticsPage from "./pages/analytics/AnalyticsPage";
 import TriagePage from "./pages/triage/TriagePage";
 import HospitalPortal from "./pages/hospital/HospitalPortal";
+import HospitalsPage from "./pages/hospitals/HospitalsPage";
 import "./styles/admin-modules.css";
 
 function HomeRedirect() {
@@ -27,6 +28,7 @@ export default function App() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/emergencies" element={<EmergenciesPage />} />
         <Route path="/triage" element={<TriagePage />} />
+        <Route path="/hospitals" element={<HospitalsPage />} />
         <Route path="/citizens" element={<CitizensPage />} />
         <Route path="/awareness" element={<AwarenessPage />} />
         <Route path="/analytics" element={<AnalyticsPage />} />
