@@ -34,6 +34,8 @@ export default function HospitalPortal() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [totalBeds, setTotalBeds] = useState("0");
+  const [availableBeds, setAvailableBeds] = useState("0");
 
   const logout = () => {
     localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(USER_KEY);
@@ -47,7 +49,7 @@ export default function HospitalPortal() {
         request("/hospital/profile", currentToken),
         request("/hospital/handovers", currentToken),
       ]);
-      setProfile(p); setHandovers(Array.isArray(h) ? h : []);
+      setProfile(p); setTotalBeds(String(p.totalBeds ?? 0)); setAvailableBeds(String(p.availableBeds ?? 0)); setHandovers(Array.isArray(h) ? h : []);
     } catch (e) {
       setError(e.message);
       if (/token|session|authentication/i.test(e.message)) logout();
@@ -65,6 +67,14 @@ export default function HospitalPortal() {
       setToken(result.token); setUser(result.user); setPassword("");
     } catch (e) { setError(e.message); }
     finally { setLoading(false); }
+  };
+
+  const saveCapacity = async event => {
+    event.preventDefault(); setError(""); setNotice("");
+    try {
+      await request("/hospital/capacity", token, { method: "PATCH", body: { totalBeds: Number(totalBeds), availableBeds: Number(availableBeds) } });
+      setNotice("Bed capacity updated."); await load(token);
+    } catch (e) { setError(e.message); }
   };
 
   const update = async (id, status) => {
@@ -103,6 +113,11 @@ export default function HospitalPortal() {
         <Stat icon={<BedDouble/>} label="Available beds" value={profile ? `${profile.availableBeds} / ${profile.totalBeds}` : "—"}/>
         <Stat icon={<Clock3/>} label="Total handovers" value={profile?.handoverCount ?? handovers.length}/>
       </section>
+      <form onSubmit={saveCapacity} style={{background:"#fff",border:"1px solid #e8edf2",borderRadius:12,padding:16,display:"flex",alignItems:"end",gap:12,flexWrap:"wrap"}}>
+        <div style={{flex:"1 1 150px"}}><label style={{display:"grid",gap:6,fontSize:12,color:"#687589"}}>Total beds<input type="number" min="0" max="100000" required value={totalBeds} onChange={e=>setTotalBeds(e.target.value)} style={fieldStyle}/></label></div>
+        <div style={{flex:"1 1 150px"}}><label style={{display:"grid",gap:6,fontSize:12,color:"#687589"}}>Available beds<input type="number" min="0" max="100000" required value={availableBeds} onChange={e=>setAvailableBeds(e.target.value)} style={fieldStyle}/></label></div>
+        <button style={primaryStyle} disabled={loading}>Update bed capacity</button>
+      </form>
       <section style={{background:"#fff",border:"1px solid #e8edf2",borderRadius:13,overflow:"hidden"}}>
         <div style={{padding:15,display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",borderBottom:"1px solid #edf0f4"}}><strong>Assigned emergencies</strong><select value={filter} onChange={e=>setFilter(e.target.value)} style={{...fieldStyle,width:180}}><option value="ALL">All handovers</option><option value="PENDING">Pending</option><option value="ACCEPTED">Accepted</option><option value="REJECTED">Rejected</option><option value="COMPLETED">Completed</option></select></div>
         {loading ? <p style={{padding:30,textAlign:"center",color:"#8793a2"}}>Loading hospital records…</p> : shown.length === 0 ? <p style={{padding:35,textAlign:"center",color:"#8793a2"}}>No assigned handovers found.</p> : <div style={{display:"grid",gap:0}}>
